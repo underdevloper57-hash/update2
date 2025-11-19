@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AlphaFlow – Masterclass</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  
+  <style>
+    /* -----------------------------------------
+       1. GLOBAL VARIABLES
+    ----------------------------------------- */
+    :root {
+      --bg: #020617; --text: #e2e8f0; --muted: #94a3b8;
+      --accent: #38bdf8; --glass: rgba(15, 23, 42, 0.95);
+      --border: rgba(148, 163, 184, 0.15);
+      --bullish: #00E396; --bearish: #FF4560; --warning: #facc15;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* -----------------------------------------
+       2. BACKGROUNDS & CURSOR
+    ----------------------------------------- */
+    /* Animated Dots */
+    #bgCanvas {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        z-index: -1; pointer-events: none; opacity: 0.4;
+    }
+
+    /* Cursor Spotlight */
+    .trail-cursor {
+      width: 300px; height: 300px; border-radius: 50%;
+      position: fixed; pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.15), transparent 70%);
+      z-index: 1; display: none;
+    }
+    @media (hover: hover) { .trail-cursor { display: block; } }
+
+    /* -----------------------------------------
+       3. NAVIGATION
+    ----------------------------------------- */
+    .nav-bar {
+        position: fixed; top: 0; width: 100%; padding: 1rem 1.5rem;
+        background: rgba(2, 6, 23, 0.9); backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border); z-index: 100;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    
+    .back-btn {
+        text-decoration: none; color: var(--muted); font-size: 0.9rem;
+        display: flex; align-items: center; gap: 6px; transition: 0.3s; cursor: pointer;
+    }
+    .back-btn:hover { color: var(--accent); transform: translateX(-3px); }
+    .forward-btn:hover { color: var(--accent); transform: translateX(3px); }
+
+    /* -----------------------------------------
+       4. SCROLLYTELLING LAYOUT
+    ----------------------------------------- */
+    .container {
+        display: flex; max-width: 1600px; margin: 0 auto; position: relative; top: 60px;
+    }
+
+    /* LEFT SIDE: CHART (Sticky) */
+    .chart-panel {
+        width: 55%; height: calc(100vh - 60px);
+        position: sticky; top: 60px;
+        display: flex; flex-direction: column; justify-content: center; padding: 2rem;
+    }
+    
+    .chart-card {
+        background: #0b1120; border: 1px solid var(--border); border-radius: 24px;
+        padding: 20px; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.7);
+        position: relative; overflow: hidden;
+        transition: transform 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+    
+    /* AI Teacher Bubble */
+    .ai-voice {
+        position: absolute; top: 20px; left: 20px; z-index: 10;
+        background: rgba(15, 23, 42, 0.85); border: 1px solid var(--accent);
+        padding: 10px 20px; border-radius: 100px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        display: flex; align-items: center; gap: 12px; backdrop-filter: blur(8px);
+        opacity: 0; transform: translateY(-10px); transition: 0.4s;
+    }
+    .ai-voice.active { opacity: 1; transform: translateY(0); }
+    
+    .ai-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 10px var(--accent); animation: pulse 2s infinite; }
+    .ai-text { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: #fff; letter-spacing: 0.5px; }
+
+    /* RIGHT SIDE: CONTENT */
+    .content-panel {
+        width: 45%; padding: 5rem 3rem 20rem 3rem;
+    }
+    
+    .step {
+        min-height: 90vh; /* Space out steps */
+        display: flex; flex-direction: column; justify-content: center;
+        opacity: 0.2; transition: opacity 0.6s, transform 0.6s;
+        transform: scale(0.98); padding: 20px 0;
+    }
+    .step.active { opacity: 1; transform: scale(1); }
+    
+    .step-card {
+        background: rgba(15, 23, 42, 0.8); border: 1px solid var(--border);
+        padding: 2.5rem; border-radius: 24px; backdrop-filter: blur(12px);
+        box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        border-left: 4px solid transparent; transition: 0.3s;
+    }
+    .step.active .step-card { border-left-color: var(--accent); background: rgba(15, 23, 42, 0.95); }
+
+    .step-number { 
+        font-size: 0.8rem; color: var(--accent); font-weight: bold; 
+        letter-spacing: 2px; margin-bottom: 10px; display: block; text-transform: uppercase;
+    }
+    .step h2 { font-size: 2rem; margin-bottom: 1.5rem; color: #fff; line-height: 1.2; }
+    .step p { line-height: 1.8; color: var(--muted); font-size: 1.05rem; margin-bottom: 1.5rem; }
+    
+    /* Concepts */
+    .concept-box {
+        background: rgba(56, 189, 248, 0.05); border-radius: 12px; padding: 16px;
+        border: 1px dashed rgba(56, 189, 248, 0.3); margin-bottom: 1.5rem;
+    }
+    .concept-title { color: #fff; font-weight: bold; font-size: 0.9rem; margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
+    .concept-text { font-size: 0.9rem; color: var(--muted); }
+
+    .highlight { color: var(--accent); font-weight: bold; }
+    .g-text { color: var(--bullish); font-weight: bold; }
+    .r-text { color: var(--bearish); font-weight: bold; }
+
+    /* Chart Labels */
+    .apexcharts-annotation-label text {
+        fill: #fff !important; font-weight: 700; font-family: 'Inter', sans-serif;
+    }
+
+    @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+
+    /* -----------------------------------------
+       5. MOBILE OPTIMIZATION
+    ----------------------------------------- */
+    @media (max-width: 1000px) {
+        .container { flex-direction: column; }
+        
+        /* Sticky Chart on Top */
+        .chart-panel {
+            width: 100%; height: 45vh; /* 45% of screen height */
+            position: sticky; top: 50px; z-index: 50;
+            padding: 10px; background: var(--bg);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .chart-card { padding: 10px; border-radius: 16px; height: 100%; }
+        #learnChart { min-height: 100% !important; }
+        
+        /* Content Below */
+        .content-panel { width: 100%; padding: 20px; padding-bottom: 100px; margin-top: 0; }
+        
+        .step { min-height: 60vh; opacity: 0.4; }
+        .step.active { opacity: 1; }
+        .step-card { padding: 1.5rem; }
+        .step h2 { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MOUSE CURSOR -->
+  <div class="trail-cursor" id="trail-cursor"></div>
+  
+  <!-- LIVE BACKGROUND -->
+  <canvas id="bgCanvas"></canvas>
+
+  <!-- NAV BAR -->
+  <div class="nav-bar">
+      <a href="/" class="back-btn">← Exit Lesson</a>
+      <div style="font-weight:bold; color:#fff;">AlphaFlow <span style="color:var(--accent)">Academy</span></div>
+      <a href="/dashboard" class="back-btn forward-btn">Tool →</a>
+  </div>
+
+  <div class="container">
+      
+      <!-- LEFT: CHART -->
+      <div class="chart-panel">
+          <div class="chart-card" id="chartContainer">
+              <div class="ai-voice" id="aiVoice">
+                  <div class="ai-dot"></div>
+                  <span class="ai-text" id="aiText">Initializing Lesson...</span>
+              </div>
+              
+              <div style="display:flex; justify-content:space-between; margin-bottom:5px; padding:0 10px; align-items:end;">
+                  <div>
+                      <div style="font-family:'JetBrains Mono', monospace; color:#fff; font-size:1rem;">INFY.NS</div>
+                  </div>
+                  <div style="font-size:0.7rem; color:var(--accent);">Daily Interval</div>
+              </div>
+              
+              <div id="learnChart"></div>
+          </div>
+      </div>
+
+      <!-- RIGHT: CONTENT -->
+      <div class="content-panel">
+          
+          <!-- 1 -->
+          <div class="step active" data-step="1">
+              <div class="step-card">
+                  <span class="step-number">MODULE 1</span>
+                  <h2>The Raw Data</h2>
+                  <p>Welcome to the <b>Infosys</b> chart. This graph represents the psychological battle between buyers and sellers.</p>
+              </div>
+          </div>
+
+          <!-- 2 -->
+          <div class="step" data-step="2">
+              <div class="step-card">
+                  <span class="step-number">MODULE 2</span>
+                  <h2>Price Anatomy</h2>
+                  <p>We zoomed into a single <b>Green Candle</b>.</p>
+                  <div class="concept-box">
+                      <div class="concept-title">OHLC DATA</div>
+                      <div class="concept-text">
+                          <b>Open:</b> Start Price (Bottom).<br>
+                          <b>Close:</b> End Price (Top).<br>
+                          <b>High/Low:</b> The thin wicks show extremes.
+                      </div>
+                  </div>
+                  <p><span class="g-text">Green</span> = Price went UP.<br><span class="r-text">Red</span> = Price went DOWN.</p>
+              </div>
+          </div>
+
+          <!-- 3 -->
+          <div class="step" data-step="3">
+              <div class="step-card">
+                  <span class="step-number">MODULE 3</span>
+                  <h2>The Gap</h2>
+                  <p>See that empty space? That is a <b>Gap Up</b>.</p>
+                  <p>It happens when good news arrives overnight. The market opens higher than yesterday's close. Gaps often become support zones.</p>
+              </div>
+          </div>
+
+          <!-- 4 -->
+          <div class="step" data-step="4">
+              <div class="step-card">
+                  <span class="step-number">MODULE 4</span>
+                  <h2>Chart Patterns</h2>
+                  <p>I've highlighted a <b>"Bull Flag"</b> pattern.</p>
+                  <p>1. <b>Pole:</b> Sharp rally.<br>2. <b>Flag:</b> Sideways rest.<br>This usually signals the stock is preparing for another jump.</p>
+              </div>
+          </div>
+
+          <!-- 5 -->
+          <div class="step" data-step="5">
+              <div class="step-card">
+                  <span class="step-number">MODULE 5</span>
+                  <h2>Indicators</h2>
+                  <p>The Blue Area represents <b>Bollinger Bands</b>.</p>
+                  <p>They show volatility. When price hits the bottom band, it is mathematically "cheap" and often snaps back up.</p>
+              </div>
+          </div>
+
+          <!-- 6 -->
+          <div class="step" data-step="6">
+              <div class="step-card">
+                  <span class="step-number">MODULE 6</span>
+                  <h2>Trend Lines</h2>
+                  <p>I've drawn a <span class="highlight">Support Line</span> connecting the lows.</p>
+                  <p>Think of this as a floor. As long as the price stays above this blue line, the trend is UP, and we only look to buy.</p>
+              </div>
+          </div>
+
+          <!-- 7 -->
+          <div class="step" data-step="7">
+              <div class="step-card">
+                  <span class="step-number">MODULE 7</span>
+                  <h2>The Retest</h2>
+                  <p>When price breaks a Resistance ceiling, it often comes back down to touch it.</p>
+                  <p>Old Resistance becomes <b>New Support</b>. This "bounce" is the safest entry point for pros.</p>
+              </div>
+          </div>
+
+          <!-- 8 -->
+          <div class="step" data-step="8">
+              <div class="step-card">
+                  <span class="step-number">MODULE 8</span>
+                  <h2>Strategy</h2>
+                  <p>We look for <b>Confluence</b> (Signals aligning):</p>
+                  <ul style="color:var(--muted); line-height:1.6;">
+                      <li>✅ Bounce off Support</li>
+                      <li>✅ Lower Bollinger Band Touch</li>
+                      <li>✅ Bull Flag Breakout</li>
+                  </ul>
+                  <p class="g-text" style="margin-top:10px;">VERDICT: STRONG BUY</p>
+              </div>
+          </div>
+
+          <!-- 9 -->
+          <div class="step" data-step="9">
+              <div class="step-card">
+                  <span class="step-number">MODULE 9</span>
+                  <h2>Risk Management</h2>
+                  <p>Never trade without a shield. I've placed a <span class="r-text">STOP LOSS</span> below support.</p>
+                  <p>If the price crashes below this red line, we exit immediately to save capital.</p>
+              </div>
+          </div>
+
+          <!-- 10 -->
+          <div class="step" data-step="10">
+              <div class="step-card" style="border-color:var(--accent); background: rgba(56, 189, 248, 0.1);">
+                  <span class="step-number" style="color:#fff;">AI VERDICT</span>
+                  <h2>Prediction</h2>
+                  <p>My Neural Network confirms a high-probability breakout.</p>
+                  <div style="background:#00E396; color:#000; padding:15px; border-radius:8px; font-weight:bold; text-align:center; margin-top:20px;">
+                      TARGET: ₹1,720 🚀
+                  </div>
+                  <button style="width:100%; padding:15px; background:var(--accent); color:#000; border:none; border-radius:8px; font-weight:bold; cursor:pointer; margin-top:10px;" onclick="window.location.href='/dashboard'">
+                      Go to Live Tool
+                  </button>
+              </div>
+          </div>
+          
+      </div>
+  </div>
+
+  <script>
+    /* --- 1. CURSOR --- */
+    const cursor = document.getElementById('trail-cursor');
+    document.addEventListener('mousemove', e => { cursor.style.top = e.clientY + 'px'; cursor.style.left = e.clientX + 'px'; });
+
+    /* --- 2. BACKGROUND (IIFE) --- */
+    (function(){
+        const canvas=document.getElementById('bgCanvas');const ctx=canvas.getContext('2d');
+        let w,h,ticks=0; function resize(){w=window.innerWidth;h=window.innerHeight;ctx.canvas.width=w;ctx.canvas.height=h;}
+        window.addEventListener('resize',resize);resize();
+        function draw(){
+            ctx.clearRect(0,0,w,h); ctx.fillStyle='rgba(56, 189, 248, 0.15)';
+            for(let x=0;x<w;x+=30) for(let y=0;y<h;y+=30) {
+                const s=Math.sin((x*0.01)+(y*0.01)+(ticks*0.02))*1.5+1.5;
+                if(s>0){ctx.beginPath();ctx.arc(x,y,s,0,Math.PI*2);ctx.fill();}
+            } ticks++; requestAnimationFrame(draw);
+        } draw();
+    })();
+
+    /* --- 3. DATA --- */
+    const generateData = () => {
+        let data=[], p=1400, t=new Date('2024-01-01').getTime();
+        for(let i=0; i<85; i++) {
+            let move = (Math.random()*20-5); 
+            if(i===20) p+=30; // Gap
+            if(i>40&&i<50) move=(Math.random()*8-10); // Flag
+            if(i===65) p=1560; // Retest
+            let c=p+move, h=Math.max(p,c)+10, l=Math.min(p,c)-10;
+            data.push({x:t, y:[p,h,l,c]}); p=c; t+=86400000;
+        }
+        return data;
+    };
+    const infyData = generateData();
+    const upperBand = infyData.map(d => ({ x: d.x, y: d.y[1] + 60 }));
+    const lowerBand = infyData.map(d => ({ x: d.x, y: d.y[2] - 40 }));
+
+    /* --- 4. CHART --- */
+    var options = {
+      series: [
+          { name: 'Price', type: 'candlestick', data: infyData },
+          { name: 'Upper BB', type: 'line', data: [] },
+          { name: 'Lower BB', type: 'line', data: [] }
+      ],
+      chart: {
+        id: 'infy-chart', height: '100%', // Dynamic Height
+        background: 'transparent', toolbar: { show: false },
+        animations: { enabled: true, easing: 'easeinout', speed: 800 }
+      },
+      theme: { mode: 'dark' },
+      stroke: { width: [1, 1, 1], curve: 'smooth' },
+      colors: ['#00E396', '#38bdf8', '#38bdf8'],
+      grid: { borderColor: 'rgba(255,255,255,0.05)' },
+      xaxis: { type: 'datetime', tooltip: { enabled: false }, axisBorder: {show:false} },
+      yaxis: { tooltip: { enabled: true } },
+      plotOptions: { 
+          candlestick: { colors: { upward: '#00E396', downward: '#FF4560' }, wick: { useFillColor: true } } 
+      }
+    };
+    var chart = new ApexCharts(document.querySelector("#learnChart"), options);
+    chart.render();
+
+    /* --- 5. SCROLL LOGIC --- */
+    const steps = document.querySelectorAll('.step');
+    const aiVoice = document.getElementById('aiVoice');
+    const aiText = document.getElementById('aiText');
+    const chartCard = document.getElementById('chartContainer');
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+            if (e.isIntersecting) {
+                steps.forEach(s => s.classList.remove('active'));
+                e.target.classList.add('active');
+                updateScene(e.target.dataset.step);
+            }
+        });
+    }, { threshold: 0.5 }); // Trigger at 50% visibility
+
+    steps.forEach(step => observer.observe(step));
+
+    function updateScene(step) {
+        // Reset
+        aiVoice.classList.remove('active'); setTimeout(() => aiVoice.classList.add('active'), 100);
+        chartCard.style.transform = "scale(1)";
+        chart.updateOptions({ annotations: { xaxis: [], yaxis: [], points: [] } });
+        if(step !== '5' && step !== '8') {
+            chart.updateSeries([{name:'Price', data:infyData}, {name:'Upper BB', data:[]}, {name:'Lower BB', data:[]}]);
+        }
+
+        // Logic
+        switch(step) {
+            case '1': aiText.innerText="Loading Historical Data..."; chart.zoomX(infyData[0].x, infyData[84].x); break;
+            case '2': aiText.innerText="Analyzing Candle..."; chart.zoomX(infyData[18].x, infyData[22].x); chartCard.style.transform = "scale(1.05)"; break;
+            case '3': aiText.innerText="Detecting Gap..."; chart.zoomX(infyData[15].x, infyData[25].x); chart.updateOptions({ annotations: { xaxis: [{ x: infyData[20].x, borderColor:'#facc15', label:{text:'GAP UP', style:{color:'#fff', background:'#facc15'}} }] } }); break;
+            case '4': aiText.innerText="Spotting Bull Flag..."; chart.zoomX(infyData[35].x, infyData[60].x); chart.updateOptions({ annotations: { xaxis: [{ x: infyData[40].x, x2:infyData[50].x, borderColor:'#38bdf8', opacity:0.1, label:{text:'FLAG PATTERN', style:{color:'#fff', background:'#38bdf8'}} }] } }); break;
+            case '5': aiText.innerText="Applying Indicators..."; chart.zoomX(infyData[0].x, infyData[84].x); chart.updateSeries([{name:'Price', data:infyData}, {name:'Upper BB', data:upperBand}, {name:'Lower BB', data:lowerBand}]); break;
+            case '6': aiText.innerText="Drawing Trend Line..."; chart.updateOptions({ annotations: { xaxis: [{ x: infyData[10].x, x2:infyData[80].x, borderColor:'#38bdf8', borderWidth:3, label:{text:'UPTREND', style:{color:'#fff', background:'#38bdf8'}} }] } }); break;
+            case '7': aiText.innerText="Analyzing Retest..."; chart.zoomX(infyData[60].x, infyData[70].x); chart.updateOptions({ annotations: { points: [{ x: infyData[65].x, y: infyData[65].y[2], marker:{size:8, fillColor:'#fff', strokeColor:'#38bdf8'}, label:{text:'RETEST', style:{color:'#fff', background:'#38bdf8'}} }] } }); break;
+            case '8': aiText.innerText="Entry Signal..."; chart.zoomX(infyData[60].x, infyData[75].x); chart.updateOptions({ annotations: { points: [{ x: infyData[65].x, y: infyData[65].y[2], marker:{size:8, fillColor:'#00E396'}, label:{text:'BUY SIGNAL', style:{color:'#fff', background:'#00E396'}} }] } }); break;
+            case '9': aiText.innerText="Setting Stop Loss..."; chart.zoomX(infyData[60].x, infyData[75].x); chart.updateOptions({ annotations: { yaxis: [{ y: infyData[65].y[2]-40, borderColor:'#FF4560', borderWidth:2, strokeDashArray:4, label:{text:'STOP LOSS', style:{color:'#fff', background:'#FF4560'}} }] } }); break;
+            case '10': aiText.innerText="Confidence 92%"; chart.zoomX(infyData[60].x, infyData[84].x); chart.updateOptions({ annotations: { points: [{ x: infyData[80].x, y: infyData[80].y[1], marker:{size:8, fillColor:'#00E396'}, label:{text:'TARGET HIT', style:{color:'#fff', background:'#00E396'}} }] } }); break;
+        }
+    }
+  </script>
+</body>
+</html>
